@@ -391,14 +391,14 @@ gh_paths=$(gh api "repos/$OWNER/.github/git/trees/main?recursive=1" -q '.tree[].
   }
   # a feature behind its own endpoint: 404 is disabled (drift), any other failure (a 403: the token cannot read it) is
   # unknown. $3 is a jq filter for the enabled flag, empty when HTTP 204 means enabled.
-  probe() { # id endpoint jq-filter disabled-detail
-    local out
+  probe() { # id endpoint jq-filter disabled-detail [kind, default standard]
+    local out kind=${5:-standard}
     if out=$(gh api "repos/$OWNER/$r/$2" ${3:+-q "$3"} </dev/null 2>"$broken.last"); then
-      if [ -z "$3" ] || [ "$out" = true ]; then chk "$1" standard pass
-      elif [ "$out" = false ]; then chk "$1" standard fail "$4"
-      else chk "$1" standard unknown "cannot read: unexpected response"; fi
-    elif grep -q 'HTTP 404' "$broken.last"; then chk "$1" standard fail "$4"
-    else chk "$1" standard unknown "cannot read: $(head -1 "$broken.last")"; fi
+      if [ -z "$3" ] || [ "$out" = true ]; then chk "$1" "$kind" pass
+      elif [ "$out" = false ]; then chk "$1" "$kind" fail "$4"
+      else chk "$1" "$kind" unknown "cannot read: unexpected response"; fi
+    elif grep -q 'HTTP 404' "$broken.last"; then chk "$1" "$kind" fail "$4"
+    else chk "$1" "$kind" unknown "cannot read: $(head -1 "$broken.last")"; fi
   }
 }
 
@@ -540,6 +540,7 @@ for r in "${repos[@]}"; do
   if [ "$type" = infra ]; then chk iac_validate typed "$(ok grep -q validate <<<"$ci$mk")" "no validate step in ci.yml or Makefile"
   else chk iac extra "$iac"; fi
   [ "$released" = true ] && chk release_please typed "$(ok has release-please-config\\.json)" "released but no release-please-config.json"
+  [ "$released" = true ] && probe immutable_releases immutable-releases .enabled "released but immutable releases disabled (enable by hand, see Repo settings)" typed
   [ "$released" = true ] && has uv\\.lock && has release-please-config\\.json &&
     chk uv_lock_release typed "$(ok grep -q 'uv\.lock' <<<"$(raw release-please-config.json)")" "uv.lock not in release-please extra-files (its recorded version goes stale after each release)"
   for f in codecov.yml .codecov.yml; do
