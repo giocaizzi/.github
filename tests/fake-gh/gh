@@ -8,7 +8,9 @@
 #   FAKE_PRIV=false    a public repo (default private)
 #   FAKE_GQL=<json>    the GraphQL `repository` object (default: only squashMergeAllowed, so the other keys read null)
 #   FAKE_CONTENTS=<sha> the contents sha lookup of an apply mode (default: HTTP 404 with its JSON body on stdout)
-#   FAKE_PROBE=403|ok  the vulnerability-alerts, automated-security-fixes and private-vulnerability-reporting probes
+#   FAKE_TOPICS=a,b    the repo topics (default std-docs)
+#   FAKE_PROBE=403|ok  the vulnerability-alerts, automated-security-fixes, private-vulnerability-reporting and
+#                      immutable-releases probes
 #                      (default HTTP 404: disabled)
 #   FAKE_GH=stale      the tree holds .github/workflows/stale.yml with the contents of FAKE_STALE_FILE (its blob sha),
 #                      or no file when FAKE_STALE_FILE is unset
@@ -29,7 +31,7 @@ case $path in
   repos/*/.github/git/trees/*) json='{"truncated":false,"tree":[]}' ;;
   repos/*/r)
     [ "${FAKE_GH:-}" = fail ] && { echo "gh: Server Error (HTTP 502)" >&2; exit 1; }
-    json=$(jq -cn --argjson p "${FAKE_PRIV:-true}" '{private: $p, default_branch: "main", topics: ["std-docs"], has_pages: false}') ;;
+    json=$(jq -cn --argjson p "${FAKE_PRIV:-true}" --arg t "${FAKE_TOPICS:-std-docs}" '{private: $p, default_branch: "main", topics: ($t | split(",")), has_pages: false}') ;;
   repos/*/r/git/trees/*)
     if [ "${FAKE_GH:-}" = files ]; then
       json=$(jq -cn --arg p "$FAKE_PATH" --arg e "${FAKE_EXTRA:-}" '
@@ -61,7 +63,7 @@ case $path in
       *) json=$(jq -cn --arg s "$FAKE_CONTENTS" '{sha: $s}') ;;
     esac ;;
   repos/*/r/rulesets) json='[]' ;;
-  repos/*/r/vulnerability-alerts|repos/*/r/automated-security-fixes|repos/*/r/private-vulnerability-reporting)
+  repos/*/r/vulnerability-alerts|repos/*/r/automated-security-fixes|repos/*/r/private-vulnerability-reporting|repos/*/r/immutable-releases)
     case ${FAKE_PROBE:-} in
       403) echo "gh: Resource not accessible by personal access token (HTTP 403)" >&2; exit 1 ;;
       ok) json='{"enabled":true}' ;;

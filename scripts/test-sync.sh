@@ -112,6 +112,12 @@ t test "$den_ok" = "$((den_403 + 2))"
 rc=0; fx FAKE_PRIV=false || rc=$?
 t jqt '.[0].checks.secret_scanning | .status == "unknown" and .detail == "security_and_analysis: cannot read"'
 t jqt '.[0].checks.vuln_reporting.status == "fail"'
+# immutable releases: a typed probe on released repos only (404 or false is drift, 403 is unknown)
+fx || true; t jqt '.[0].checks | has("immutable_releases") | not'
+fx FAKE_TOPICS=std-docs,std-released || true
+t jqt '.[0].checks.immutable_releases | .status == "fail" and .kind == "typed"'
+fx FAKE_TOPICS=std-docs,std-released FAKE_PROBE=ok || true; t jqt '.[0].checks.immutable_releases.status == "pass"'
+fx FAKE_TOPICS=std-docs,std-released FAKE_PROBE=403 || true; t jqt '.[0].checks.immutable_releases.status == "unknown"'
 
 # tooling inventory glue (stub): cells land under `tooling`; only fail+differs|absent is drift, warn is printed; a crash
 # or garbage is a broken run; wanted files are fetched by blob sha; a 403 lists the path, it is not broken
